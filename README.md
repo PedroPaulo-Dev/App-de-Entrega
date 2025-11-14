@@ -1,64 +1,64 @@
-# Educalog
+# 🚚 App de Gerenciamento de Entregas (Multi-Role)
 
-Projeto Flutter usado para trabalho acadêmico. Este repositório contém o app, serviços e configuração para testar localmente usando o Firebase Emulator Suite.
+## 🌟 Visão Geral do Projeto
 
-## Getting Started
+Este projeto é um aplicativo **Flutter** construído para simular um sistema de gerenciamento de entregas com **múltiplos perfis de usuário (Multi-Role)**.
 
-Este projeto é um ponto de partida para um app Flutter que usa Firebase Auth e Firestore. Se você nunca usou Flutter antes, veja os links abaixo:
+O principal objetivo foi demonstrar a implementação de um sistema de autorização robusto (*Role-Based Access Control - RBAC*), onde diferentes usuários (Cliente, Entregador, e Gestores) têm **fluxos e permissões de acesso totalmente segregados** dentro do mesmo código-fonte.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+**Tecnologias Foco:** Flutter (Dart), Provider (Gerenciamento de Estado), Firebase Auth & Firestore (para regras de segurança e persistência de dados).
 
-## Firebase Emulator (recomendado)
+***
 
-Use o Firebase Emulator Suite para testar Auth/Firestore localmente sem ativar billing.
+## 🔑 Acessos e Perfis de Teste
 
-Pré-requisitos:
+Utilize as seguintes credenciais para testar os diferentes fluxos de navegação e permissões:
 
-- Flutter SDK
-- Node.js + npm
-- Firebase CLI (`npm install -g firebase-tools`)
+| Perfil | Email de Teste | Senha | Permissões Chave |
+| :--- | :--- | :--- | :--- |
+| **Gestor/Admin** | `gestor@teste.com` | `senha123` | Controle Total: Criação de entregas e Gerenciamento de Usuários. |
+| **Entregador** | `entrega@teste.com` | `senha123` | Visualiza apenas entregas atribuídas; Altera o status (`Pendente` -> `Concluída`). |
+| **Cliente** | `cliente@teste.com` | `senha123` | Visualiza apenas suas próprias entregas (solicitadas). |
 
-Inicialização (uma vez por projeto):
+***
+
+## 🚀 Estrutura de Funcionalidades (RBAC)
+
+O projeto implementa uma segregação de acesso e funcionalidades baseada na *role* do usuário:
+
+### 👤 Sistema de Usuários e Segurança
+
+* **Controle de Roles:** Criação de usuários com **roles específicas** (`cliente`, `entregador`, `admin`, `master`) que definem o fluxo de navegação após o login.
+* **Gerenciamento (Admin/Gestor):** Usuários com a *role* `Admin` ou `Master` têm acesso a telas de gerenciamento completo de usuários (criação, listagem e exclusão).
+* **Regras de Segurança:** O acesso aos dados é controlado no **Firestore** com *rules* implementadas para garantir a proteção (ex: um `cliente` só pode ler os documentos com o seu próprio `uid`).
+
+### 📦 Gerenciamento de Entregas
+
+* **Criação de Entregas (Admin/Master):** Formulário completo com validação de dados:
+    * Seleção obrigatória de **Cliente** e **Entregador** (vinculando a entrega aos seus respectivos IDs).
+    * Recurso de **Criação Rápida** de novos Clientes/Entregadores diretamente do formulário.
+    * Geração de **numeração sequencial automática** para rastreio.
+* **Controle de Status (Entregador):** Entregadores são os únicos que podem atualizar o status da entrega entre **"Pendente"** e **"Concluída"**.
+
+### 📊 Visualização e Consistência
+
+* **Visualização Segregada:** A listagem de entregas é filtrada automaticamente com base na *role* do usuário logado.
+* **Interface Consistente:** Todas as telas utilizam o **Menu Hamburger** no canto superior esquerdo, mas as **opções de navegação são dinâmicas**, exibindo apenas os links permitidos pela *role* do usuário.
+* **Contatos (Não Concluído):** A tela de criação e exclusão de contatos externos não foi finalizada.
+
+***
+
+## 🛠️ Configuração Local (Firebase Emulator)
+
+Para testar o projeto localmente com as regras de segurança e *roles* sem custos, o uso do Firebase Emulator Suite é o método recomendado.
+
+### Pré-requisitos:
+
+-   Flutter SDK
+-   Node.js + npm
+-   Firebase CLI (`npm install -g firebase-tools`)
+
+### Inicialização (uma vez por projeto):
 
 ```powershell
 firebase init emulators
-```
-
-Iniciar emuladores e rodar o app (opções):
-
-```powershell
-# Usando o script provido
-./scripts/run_emulators_and_app.ps1
-
-# Ou manualmente em duas janelas/abas
-firebase emulators:start
-flutter run -d windows --dart-define=USE_FIREBASE_EMULATOR=true
-```
-
-Portas padrão deste projeto:
-
-- Auth: 9099
-- Firestore: 8080
-- Functions: 5001
-- UI: 4000
-
-## Fluxo de autenticação e roles
-
-- Ao registrar um usuário, o app cria um documento em `users/{uid}` com o campo `role` (padrão: `cliente`).
-- `AuthService` (Provider) carrega o `UserModel` com `role` e expõe ao UI.
-- `AuthCheck` roteia para telas diferentes com base em `role` (`master`, `entregador`, `cliente`).
-
-## Scripts
-
-- `./scripts/run_emulators_and_app.ps1` — inicia os emuladores e executa o app com a flag para usar emuladores.
-
-## Segurança
-
-As roles guardadas no Firestore são práticas para desenvolvimento. Em produção, implemente Custom Claims via Admin SDK ou Cloud Functions e adicione regras de Firestore apropriadas.
-
-## Próximos passos sugeridos
-
-- Adicionar regras de segurança do Firestore para proteger `users/{uid}`.
-- Implementar painel admin para alterar roles de forma segura no emulador.
-- Criar testes unitários/widget para autenticação.
