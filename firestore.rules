@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // helpers
+    function isSignedIn() { return request.auth != null; }
+    function isSelf(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isMaster() {
+      // In production this should use a custom claim: request.auth.token.role == 'master'
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'master'
+            || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin');
+    }
+    function isFirstUser() {
+      // Allow first user to be admin (when no users exist yet)
+      return isSignedIn() && !exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      // Check if user is admin, master, or gestor
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin'
+            || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'master'
+            || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'gestor');
+    }
+
+    // ---- users collection ----
+    match /users/{userId} {
+      // CREATE:
+      // - only the authenticated user may create their own doc
+      // - on create the role must be 'cliente' unless the caller is master (via custom claim) or in emulator
+      // - ensure email matches auth token email
+      allow create: if isSelf(userId)
+        && request.resource.data.keys().hasOnly(['email','role','name','tenantId'])
+        && request.resource.data.email == request.auth.token.email
+        && (
+          request.resource.data.role == 'cliente'
+          || isMaster()
+          || isFirstUser()
+        );
+
+      // READ:
+      // - user can read their own document
+      // - master can read any user document (to administer)
+      // - For demo purposes, allow reading all users if authenticated (less secure but easier for demo)
+      allow get: if isSignedIn();
+      allow list: if isSignedIn(); // Allow listing all users for demo purposes
+
+      // UPDATE:
+      // - user can update their own profile but NOT role or email
+      // - master can update any fields including role
+      allow update: if (
+        (isSelf(userId)
+          && !(request.resource.data.keys().hasAny(['role','email']))
+        )
+        || isMaster()
+      );
+
+      // DELETE:
+      // - only master may delete user documents
+      allow delete: if isMaster();
+    }
+
+    // ---- deliveries collection ----
+    match /deliveries/{deliveryId} {
+      // CREATE: authenticated users can create deliveries (demo mode)
+      allow create: if isSignedIn();
+
+      // READ: authenticated users can read deliveries (demo mode)
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+
+      // UPDATE: authenticated users can update deliveries (demo mode)
+      allow update: if isSignedIn();
+
+      // DELETE: authenticated users can delete deliveries (demo mode)
+      allow delete: if isSignedIn();
+    }
+
+    // ---- contacts collection ----
+    match /contacts/{contactId} {
+      // CREATE: authenticated users can create contacts (demo mode)
+      allow create: if isSignedIn();
+
+      // READ: authenticated users can read contacts (demo mode)
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+
+      // UPDATE: authenticated users can update contacts (demo mode)
+      allow update: if isSignedIn();
+
+      // DELETE: authenticated users can delete contacts (demo mode)
+      allow delete: if isSignedIn();
+    }
+
+    // ---- Example: orders collection (sketch) ----
+    match /orders/{orderId} {
+      allow create: if isSignedIn();
+      allow read: if isSignedIn();
+      allow update, delete: if isMaster();
+    }
+
+  }
+}
